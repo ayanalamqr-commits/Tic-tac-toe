@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Tic-Tac-Toe</title>
+    <style>
+        /* --- Global Styles & Body --- */
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #10061A; /* Dark space-like background */
+            color: #E8E8FF; /* Light text color */
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* --- Game Container & Mobile Responsiveness --- */
+        .container {
+            width: 100%;
+            max-width: 400px; /* Max width for the game board area */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* --- Start Screen & General Button Style --- */
+        #start-screen {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #fff;
+            background-color: #5A10A0; /* Purple background */
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s, box-shadow 0.3s;
+            box-shadow: 0 0 15px #FF00FF80; /* Neon glow */
+        }
+
+        .btn:hover {
+            background-color: #7B15D0;
+            box-shadow: 0 0 20px #FF00FF, 0 0 40px #FF00FF40;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        /* --- Game Board --- */
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            width: 90vw; /* Take up 90% of viewport width */
+            max-width: 400px;
+            aspect-ratio: 1 / 1; /* Keep it square */
+            border: 5px solid #FF8C00; /* Orange border for the board */
+            box-shadow: 0 0 25px #FF8C0080;
+            position: relative; /* For the winning line */
+        }
+
+        /* --- Game Cells (Boxes) --- */
+        .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 4rem;
+            cursor: pointer;
+            border: 2px solid #5A10A0; /* Inner grid lines */
+            transition: background-color 0.2s;
+            position: relative;
+        }
+        
+        /* Remove specific borders for the screenshot look */
+        .cell:nth-child(1), .cell:nth-child(2), .cell:nth-child(3) { border-top: none; }
+        .cell:nth-child(7), .cell:nth-child(8), .cell:nth-child(9) { border-bottom: none; }
+        .cell:nth-child(3n+1) { border-left: none; }
+        .cell:nth-child(3n) { border-right: none; }
+        .cell { border-style: solid; } /* Ensure all cells have borders */
+
+
+        /* --- Cell Content (X and O) --- */
+        .cell::before {
+            content: '';
+            display: block;
+            width: 70%;
+            height: 70%;
+            position: absolute;
+            transition: transform 0.3s ease-out;
+            opacity: 0;
+        }
+
+        /* X Style (Two glowing lines) */
+        .cell.X::before, .cell.X::after {
+            content: '';
+            position: absolute;
+            width: 80%;
+            height: 10px;
+            background-color: #FF1493; /* Pink/Magenta Neon */
+            border-radius: 5px;
+            box-shadow: 0 0 15px #FF1493, 0 0 30px #FF1493AA;
+            opacity: 0;
+            transition: opacity 0.5s ease-in;
+        }
+        .cell.X::before {
+            transform: rotate(45deg);
+        }
+        .cell.X::after {
+            transform: rotate(-45deg);
+        }
+        .cell.X.filled::before, .cell.X.filled::after {
+            opacity: 1;
+        }
+
+        /* O Style (Glowing Circle) */
+        .cell.O::before {
+            content: '';
+            width: 70%;
+            height: 70%;
+            border: 10px solid #1E90FF; /* Blue Neon */
+            border-radius: 50%;
+            box-shadow: 0 0 15px #1E90FF, 0 0 30px #1E90FFAA;
+            opacity: 0;
+            transition: opacity 0.5s ease-in;
+        }
+        .cell.O.filled::before {
+            opacity: 1;
+        }
+
+        /* --- Winning Line --- */
+        #winning-line {
+            position: absolute;
+            background-color: #FFFFFF;
+            box-shadow: 0 0 30px #FFFFFF, 0 0 60px #FFFFFF80;
+            z-index: 10;
+            display: none; /* Hidden by default */
+        }
+        
+        /* Line dimensions and initial state */
+        .line-h, .line-v { height: 10px; width: 100%; }
+        .line-d { height: 10px; transform-origin: top left; }
+
+        /* Diagonal line specific styles */
+        .diag1 { /* Top-left to bottom-right */
+            width: 141.42%; /* sqrt(2) * 100% */
+            transform: rotate(45deg);
+            top: -5px; 
+            left: 0;
+        }
+        .diag2 { /* Top-right to bottom-left */
+            width: 141.42%;
+            transform: rotate(-45deg);
+            top: -5px; 
+            right: 0;
+        }
+        
+        /* Positioning adjustments for winning lines (CSS only for layout) */
+        .row-0 { top: calc(16.66% - 5px); left: 0; }
+        .row-1 { top: calc(50% - 5px); left: 0; }
+        .row-2 { top: calc(83.33% - 5px); left: 0; }
+        
+        .col-0 { top: 0; left: calc(16.66% - 5px); width: 10px; height: 100%; transform: rotate(0deg) !important; }
+        .col-1 { top: 0; left: calc(50% - 5px); width: 10px; height: 100%; transform: rotate(0deg) !important; }
+        .col-2 { top: 0; left: calc(83.33% - 5px); width: 10px; height: 100%; transform: rotate(0deg) !important; }
+
+        /* The JS will set the actual dimensions and transformations based on the board size */
+
+        /* --- Status Display & Reset Button --- */
+        #status {
+            font-size: 1.8rem;
+            margin: 20px 0;
+            text-align: center;
+            height: 40px;
+        }
+        
+        #reset-btn {
+            margin-top: 10px;
+            font-size: 1rem;
+            padding: 10px 20px;
+            display: none; /* Hidden by default */
+        }
+        
+        /* --- Hide Game Board initially --- */
+        #game-board, #status, #reset-btn {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="start-screen">
+            <h1>Neon Tic-Tac-Toe</h1>
+            <p>X vs O</p>
+            <button id="start-btn" class="btn">🚀 Start Game</button>
+        </div>
+
+        <div id="status"></div>
+        <div id="game-board">
+            <div id="winning-line"></div>
+        </div>
+        <button id="reset-btn" class="btn">🔄 Reset Game</button>
+    </div>
+
+    <script>
+        const gameBoard = document.getElementById('game-board');
+        const statusDisplay = document.getElementById('status');
+        const startScreen = document.getElementById('start-screen');
+        const startBtn = document.getElementById('start-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const winningLine = document.getElementById('winning-line');
+
+        let board = ['', '', '', '', '', '', '', '', ''];
+        let currentPlayer = 'X';
+        let gameActive = false;
+
+        // Winning combinations (indexes of the board array)
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+            [0, 4, 8], [2, 4, 6]             // Diagonals
+        ];
+
+        /**
+         * Renders the initial 3x3 grid cells.
+         */
+        function renderBoard() {
+            gameBoard.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('div');
+                cell.classList.add('cell');
+                cell.dataset.index = i;
+                cell.addEventListener('click', handleCellClick);
+                gameBoard.appendChild(cell);
+            }
+            gameBoard.appendChild(winningLine); // Ensure line is always on top
+        }
+
+        /**
+         * Updates the status message.
+         * @param {string} message - The message to display.
+         */
+        function updateStatus(message) {
+            statusDisplay.innerHTML = message;
+        }
+
+        /**
+         * Cleans up and resets the game state.
+         */
+        function resetGame() {
+            board = ['', '', '', '', '', '', '', '', ''];
+            currentPlayer = 'X';
+            gameActive = true;
+            winningLine.style.display = 'none';
+            resetBtn.style.display = 'none';
+
+            // Clear visual content from cells
+            document.querySelectorAll('.cell').forEach(cell => {
+                cell.classList.remove('X', 'O', 'filled', 'winning-cell');
+                cell.textContent = '';
+            });
+
+            updateStatus(`Player **X**'s turn`);
+        }
+
+        /**
+         * Handles the logic when a cell is clicked.
+         * @param {Event} event - The click event.
+         */
+        function handleCellClick(event) {
+            const clickedCell = event.target;
+            const clickedCellIndex = parseInt(clickedCell.dataset.index);
+
+            if (board[clickedCellIndex] !== '' || !gameActive) {
+                return;
+            }
+
+            // Update state
+            board[clickedCellIndex] = currentPlayer;
+            clickedCell.classList.add(currentPlayer);
+            // Use a timeout to apply the 'filled' class after the main class is added
+            // This allows the CSS transition to work.
+            setTimeout(() => {
+                clickedCell.classList.add('filled');
+            }, 10);
+
+            // Check for win/draw
+            if (checkForWin()) {
+                endGame(false);
+            } else if (checkForDraw()) {
+                endGame(true);
+            } else {
+                // Switch player
+                currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                updateStatus(`Player **${currentPlayer}**'s turn`);
+            }
+        }
+
+        /**
+         * Checks if the current move results in a win.
+         * @returns {boolean} - True if there is a win, false otherwise.
+         */
+        function checkForWin() {
+            let roundWon = false;
+            for (let i = 0; i < winningConditions.length; i++) {
+                const winCondition = winningConditions[i];
+                let a = board[winCondition[0]];
+                let b = board[winCondition[1]];
+                let c = board[winCondition[2]];
+
+                if (a === '' || b === '' || c === '') {
+                    continue;
+                }
+                if (a === b && b === c) {
+                    roundWon = true;
+                    drawWinningLine(winCondition, i); // Draw the line
+                    break;
+                }
+            }
+            return roundWon;
+        }
+
+        /**
+         * Visually draws the line over the winning cells.
+         * @param {number[]} winCondition - The indexes of the winning cells.
+         * @param {number} conditionIndex - The index in the winningConditions array.
+         */
+        function drawWinningLine(winCondition, conditionIndex) {
+            // Get the container's size for line calculation
+            const boardRect = gameBoard.getBoundingClientRect();
+            const cellWidth = boardRect.width / 3;
+
+            // Positioning for line based on conditionIndex
+            winningLine.style.display = 'block';
+            winningLine.style.position = 'absolute';
+            winningLine.style.transform = 'none'; // Reset transform
+
+            if (conditionIndex < 3) { // Horizontal rows (0, 1, 2)
+                winningLine.className = 'line-h';
+                winningLine.style.top = `${winCondition[0] * cellWidth + cellWidth / 2 - 5}px`;
+                winningLine.style.left = '0';
+                winningLine.style.width = '100%';
+                winningLine.style.height = '10px';
+                winningLine.style.top = `${(conditionIndex * 2 + 1) * 100 / 6 - 5}px`; // Center of the row
+            } else if (conditionIndex < 6) { // Vertical columns (3, 4, 5)
+                winningLine.className = 'line-v';
+                winningLine.style.top = '0';
+                winningLine.style.left = `${(conditionIndex - 3) * cellWidth + cellWidth / 2 - 5}px`;
+                winningLine.style.width = '10px';
+                winningLine.style.height = '100%';
+                winningLine.style.left = `${(conditionIndex - 3) * 100 / 3 + 100 / 6 - 5}px`; // Center of the column
+            } else if (conditionIndex === 6) { // Diagonal 1: 0, 4, 8
+                winningLine.className = 'line-d diag1';
+                winningLine.style.width = `${Math.sqrt(2) * 100}%`;
+                winningLine.style.height = '10px';
+                winningLine.style.top = '-5px';
+                winningLine.style.left = '0';
+                winningLine.style.transformOrigin = 'top left';
+                winningLine.style.transform = 'rotate(45deg)';
+            } else { // Diagonal 2: 2, 4, 6
+                winningLine.className = 'line-d diag2';
+                winningLine.style.width = `${Math.sqrt(2) * 100}%`;
+                winningLine.style.height = '10px';
+                winningLine.style.top = '-5px';
+                winningLine.style.left = 'unset';
+                winningLine.style.right = '0';
+                winningLine.style.transformOrigin = 'top right';
+                winningLine.style.transform = 'rotate(-45deg)';
+            }
+        }
+
+        /**
+         * Checks if the game is a draw.
+         * @returns {boolean} - True if it's a draw, false otherwise.
+         */
+        function checkForDraw() {
+            return !board.includes('');
+        }
+
+        /**
+         * Ends the game and displays the result.
+         * @param {boolean} isDraw - True if the game is a draw.
+         */
+        function endGame(isDraw) {
+            gameActive = false;
+            if (isDraw) {
+                updateStatus("It's a **Draw**! 🤝");
+            } else {
+                updateStatus(`Player **${currentPlayer}** Wins! 🎉`);
+                // Highlight winning cells (optional, but looks good)
+                const winCondition = winningConditions.find(cond => 
+                    board[cond[0]] === board[cond[1]] && board[cond[1]] === board[cond[2]] && board[cond[0]] !== ''
+                );
+                winCondition.forEach(index => {
+                    document.querySelector(`[data-index="${index}"]`).classList.add('winning-cell');
+                });
+            }
+            resetBtn.style.display = 'block';
+        }
+
+        /**
+         * Initializes the game by showing the board and resetting.
+         */
+        function startGame() {
+            startScreen.style.display = 'none';
+            gameBoard.style.display = 'grid';
+            statusDisplay.style.display = 'block';
+            renderBoard();
+            resetGame();
+        }
+
+        // --- Event Listeners ---
+        startBtn.addEventListener('click', startGame);
+        resetBtn.addEventListener('click', resetGame);
+
+    </script>
+</body>
+</html>
+
